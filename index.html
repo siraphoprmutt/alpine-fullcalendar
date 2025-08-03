@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FullCalendar + Alpine CRUD Advanced</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.css"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"
+      defer
+    ></script>
+  </head>
+  <body class="bg-gray-100 min-h-screen flex items-center justify-center">
+    <!-- ✅ Header -->
+    <header class="bg-white shadow fixed top-0 left-0 right-0 z-40">
+      <div
+        class="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between"
+      >
+        <h1 class="text-xl font-bold text-gray-800">📅 ระบบจัดการกิจกรรม</h1>
+        <span class="text-sm text-gray-500">Event System</span>
+      </div>
+    </header>
+
+    <div
+      class="w-full max-w-5xl p-4 mt-[72px] mb-[64px]"
+      x-data="calendarComponent()"
+      x-init="initCalendar()"
+    >
+      <!-- Toolbar -->
+      <div class="flex justify-between items-center mb-4">
+        <button
+          class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+          @click="openForm()"
+        >
+          ➕ เพิ่มกิจกรรม
+        </button>
+        <select
+          title="Filter Events by Type"
+          x-model="filterType"
+          @change="filterEvents()"
+          class="border rounded px-3 py-2"
+          :disabled="events.length === 0"
+        >
+          <option value="">-- แสดงทั้งหมด --</option>
+          <template x-for="opt in eventTypes" :key="opt.value">
+            <option :value="opt.value" x-text="opt.label"></option>
+          </template>
+        </select>
+      </div>
+
+      <!-- Calendar -->
+      <div
+        id="calendar"
+        class="bg-white shadow rounded overflow-hidden p-4"
+      ></div>
+
+      <!-- Modal Form -->
+      <div
+        class="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50"
+        x-show="formModal"
+        x-transition
+      >
+        <div class="bg-white rounded-lg shadow-lg w-[90%] max-w-md">
+          <!-- ✅ HEADER -->
+          <div class="border-b px-6 py-4">
+            <h2
+              class="text-xl font-semibold"
+              x-text="formData.id ? 'แก้ไขกิจกรรม' : 'เพิ่มกิจกรรม'"
+            ></h2>
+          </div>
+
+          <!-- ✅ BODY -->
+          <form @submit.prevent="submitEvent">
+            <div class="px-6 py-4 space-y-4">
+              <div>
+                <label class="block text-sm font-medium">ชื่อกิจกรรม</label>
+                <input
+                  title="Event Title"
+                  type="text"
+                  class="w-full border rounded px-3 py-2 mt-1"
+                  x-model="formData.title"
+                  required
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium">วันเวลาเริ่ม</label>
+                <input
+                  title="Event Start Time"
+                  type="datetime-local"
+                  class="w-full border rounded px-3 py-2 mt-1"
+                  x-model="formData.start"
+                  required
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium">วันเวลาสิ้นสุด</label>
+                <input
+                  title="Event End Time"
+                  type="datetime-local"
+                  class="w-full border rounded px-3 py-2 mt-1"
+                  x-model="formData.end"
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium">รายละเอียด</label>
+                <textarea
+                  title="Event Description"
+                  rows="3"
+                  class="w-full border rounded px-3 py-2 mt-1"
+                  x-model="formData.description"
+                ></textarea>
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium">ประเภท</label>
+                <select
+                  title="Event Type"
+                  class="w-full border rounded px-3 py-2 mt-1"
+                  x-model="formData.type"
+                >
+                  <template x-for="opt in eventTypes" :key="opt.value">
+                    <option :value="opt.value" x-text="opt.label"></option>
+                  </template>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium">Repeat</label>
+                <select
+                  title="Repeat Event"
+                  class="w-full border rounded px-3 py-2 mt-1"
+                  x-model="formData.repeat"
+                >
+                  <template x-for="opt in repeatOptions" :key="opt.value">
+                    <option :value="opt.value" x-text="opt.label"></option>
+                  </template>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium">ผู้สร้าง</label>
+                <input
+                  title="Event Creator"
+                  type="text"
+                  class="w-full border rounded px-3 py-2 mt-1"
+                  x-model="formData.creator"
+                  placeholder="ชื่อผู้สร้าง"
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium">ผู้เข้าร่วม</label>
+                <input
+                  title="Event Participants"
+                  type="text"
+                  class="w-full border rounded px-3 py-2 mt-1"
+                  x-model="formData.participants"
+                  placeholder="ชื่อผู้เข้าร่วม (เช่น ก้อย, ตูน, บอย)"
+                />
+              </div>
+            </div>
+
+            <!-- ✅ FOOTER -->
+            <div
+              class="border-t px-6 py-4 flex flex-col sm:flex-row justify-end gap-2"
+            >
+              <template x-if="formData.id">
+                <button
+                  type="button"
+                  @click="deleteEvent()"
+                  class="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 w-full sm:w-auto"
+                >
+                  🗑️ ลบกิจกรรม
+                </button>
+              </template>
+
+              <button
+                type="button"
+                @click="formModal = false"
+                class="px-4 py-2 bg-gray-400 text-white rounded hover:bg-gray-500 w-full sm:w-auto"
+              >
+                ❌ ยกเลิก
+              </button>
+
+              <button
+                type="submit"
+                class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 w-full sm:w-auto"
+              >
+                💾 บันทึก
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ✅ Footer -->
+    <footer class="bg-white shadow fixed bottom-0 left-0 right-0 z-40">
+      <div
+        class="max-w-7xl mx-auto px-4 py-3 text-sm text-gray-500 text-center"
+        x-data
+      >
+        © <span x-text="new Date().getFullYear()"></span> NO&LOW CODE – All
+        rights reserved.
+        <br />
+        <span class="text-gray-400">Powered by FullCalendar & Alpine.js</span>
+      </div>
+    </footer>
+
+    <!-- FullCalendar Script -->
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
+
+    <script>
+      function calendarComponent() {
+        return {
+          calendar: null,
+          formModal: false,
+          filterType: "",
+          formData: {
+            id: null,
+            title: "",
+            start: "",
+            end: "",
+            description: "",
+            type: "",
+            repeat: "",
+            creator: "",
+            participants: "",
+          },
+          eventTypes: [
+            { value: "", label: "ทั่วไป" },
+            { value: "meeting", label: "ประชุม" },
+            { value: "training", label: "อบรม" },
+            { value: "fun", label: "กิจกรรม" },
+          ],
+          repeatOptions: [
+            { value: "", label: "ไม่ทำซ้ำ" },
+            { value: "daily", label: "ทุกวัน" },
+            { value: "weekly", label: "ทุกสัปดาห์" },
+          ],
+
+          // ✅ Fake Data เริ่มต้น
+          events: [
+            {
+              id: "1",
+              title: "ประชุมทีมงาน",
+              start: "2025-08-05T10:00",
+              end: "2025-08-05T11:30",
+              description: "ประชุมวางแผนโครงการใหม่",
+              type: "meeting",
+              repeat: "",
+              creator: "ก้อย",
+              participants: "ก้อย, ตูน, บอย",
+            },
+            {
+              id: "2",
+              title: "อบรมการใช้ระบบใหม่",
+              start: "2025-08-06T09:00",
+              end: "2025-08-06T12:00",
+              description: "อบรมใช้ระบบ SSO และฐานข้อมูล",
+              type: "training",
+              repeat: "",
+              creator: "ตูน",
+              participants: "ก้อย, ตูน, บอย",
+            },
+            {
+              id: "3",
+              title: "กิจกรรมปลูกต้นไม้",
+              start: "2025-08-08T15:00",
+              end: "2025-08-08T17:00",
+              description: "กิจกรรม CSR กับนิสิต",
+              type: "fun",
+              repeat: "",
+              creator: "บอย",
+              participants: "ก้อย, ตูน, บอย",
+            },
+          ],
+
+          initCalendar() {
+            this.calendar = new FullCalendar.Calendar(
+              document.getElementById("calendar"),
+              {
+                initialView: "dayGridMonth",
+                editable: true,
+                selectable: true,
+                headerToolbar: {
+                  left: "prev,next today",
+                  center: "title",
+                  right: "dayGridMonth,timeGridWeek,timeGridDay,listWeek",
+                },
+                events: (info, success) => {
+                  success(this.getFilteredEvents());
+                },
+                eventClick: (info) => {
+                  const e = info.event;
+                  this.formData = {
+                    id: e.id,
+                    title: e.title,
+                    start: e.start?.toISOString().slice(0, 16),
+                    end: e.end ? e.end.toISOString().slice(0, 16) : "",
+                    description: e.extendedProps.description || "",
+                    type: e.extendedProps.type || "",
+                    repeat: e.extendedProps.repeat || "",
+                    creator: e.extendedProps.creator || "",
+                    participants: e.extendedProps.participants || "",
+                  };
+                  this.formModal = true;
+                },
+                eventDrop: (info) => {
+                  const e = info.event;
+                  const item = this.events.find((ev) => ev.id === e.id);
+                  if (item) {
+                    item.start = e.start.toISOString();
+                    item.end = e.end?.toISOString() || "";
+                    this.calendar.refetchEvents();
+                  }
+                },
+                eventResize: (info) => {
+                  const e = info.event;
+                  const item = this.events.find((ev) => ev.id === e.id);
+                  if (item) {
+                    item.end = e.end?.toISOString();
+                    this.calendar.refetchEvents();
+                  }
+                },
+              }
+            );
+
+            this.calendar.render();
+          },
+
+          getFilteredEvents() {
+            return this.filterType
+              ? this.events.filter((e) => e.type === this.filterType)
+              : this.events;
+          },
+
+          openForm() {
+            this.formData = {
+              id: null,
+              title: "",
+              start: "",
+              end: "",
+              description: "",
+              type: "",
+              repeat: "",
+              creator: "",
+              participants: "",
+            };
+            this.formModal = true;
+          },
+
+          submitEvent() {
+            const newId = this.formData.id || String(Date.now());
+            const eventObj = {
+              id: newId,
+              title: this.formData.title,
+              start: this.formData.start,
+              end: this.formData.end || null,
+              description: this.formData.description,
+              type: this.formData.type,
+              repeat: this.formData.repeat,
+              creator: this.formData.creator,
+              participants: this.formData.participants,
+            };
+
+            if (!this.formData.id && this.formData.repeat) {
+              const repeatCount = 4;
+              const intervalDays = this.formData.repeat === "daily" ? 1 : 7;
+              for (let i = 0; i < repeatCount; i++) {
+                const clone = { ...eventObj };
+                const offset = i * intervalDays;
+                clone.id = newId + "_" + i;
+                clone.start = this.addDays(this.formData.start, offset);
+                clone.end = this.formData.end
+                  ? this.addDays(this.formData.end, offset)
+                  : null;
+                this.events.push(clone);
+              }
+            } else {
+              const index = this.events.findIndex((e) => e.id === newId);
+              if (index >= 0) {
+                this.events[index] = eventObj;
+              } else {
+                this.events.push(eventObj);
+              }
+            }
+
+            this.formModal = false;
+            this.calendar.refetchEvents();
+          },
+
+          deleteEvent() {
+            const id = this.formData.id;
+            this.events = this.events.filter((e) => e.id !== id);
+            this.formModal = false;
+            this.calendar.refetchEvents();
+          },
+
+          addDays(dateStr, days) {
+            const date = new Date(dateStr);
+            date.setDate(date.getDate() + days);
+            return date.toISOString().slice(0, 16);
+          },
+
+          filterEvents() {
+            this.calendar.refetchEvents();
+          },
+        };
+      }
+    </script>
+  </body>
+</html>
